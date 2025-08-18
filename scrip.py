@@ -63,7 +63,7 @@ def parse_log_file(timetable):
 
     #Calculation of metrics
 
-    def calculate_metrics(data):
+def calculate_metrics(data):
         endpoint_counts = Counter()
         status_code_counts = Counter()
         algorithm_usage = Counter()
