@@ -112,3 +112,44 @@ def calculate_metrics(data):
             'total_timetables_found': total_timetables_found,
             'total_timetables_returned': total_timetables_returned,
             }
+
+#Generating The report
+
+def generate_report(metrics, requested_reports):
+   
+    print("\n" + "="*50)
+    print("Timetable Generator Log Analysis Report")
+    print("="*50 + "\n")
+
+    if not requested_reports or 'all' in requested_reports or 'usage' in requested_reports:
+        print("-" * 20 + " API Usage Summary " + "-" * 20)
+        print(f"{'Endpoint':<20} | {'Request Count':>15}")
+        print("-" * 50)
+        for endpoint, count in metrics['endpoint_counts'].most_common():
+            print(f"{endpoint:<20} | {count:>15}")
+        print("\n")
+
+        print("-" * 18 + " HTTP Status Code Summary " + "-" * 17)
+        print(f"{'Status Code':<20} | {'Count':>15}")
+        print("-" * 50)
+        for code, count in metrics['status_code_counts'].most_common():
+            print(f"{str(code):<20} | {count:>15}")
+        print("\n")
+
+    if not requested_reports or 'all' in requested_reports or 'performance' in requested_reports:
+        print("-" * 18 + " API Performance Summary " + "-" * 17)
+        print(f"{'Endpoint':<20} | {'Count':>8} | {'Min (ms)':>10} | {'Avg (ms)':>10} | {'Max (ms)':>10}")
+        print("-" * 70)
+        for endpoint, stats in sorted(metrics['performance_summary'].items()):
+            print(f"{endpoint:<20} | {stats['count']:>8} | {stats['min_time_ms']:>10.3f} | "
+                  f"{stats['avg_time_ms']:>10.3f} | {stats['max_time_ms']:>10.3f}")
+        print("\n")
+
+    if not requested_reports or 'all' in requested_reports or 'generator' in requested_reports:
+        print("-" * 15 + " Timetable Generation Insights " + "-" * 14)
+        print("Algorithm Usage Distribution:")
+        for algo, count in metrics['algorithm_usage'].most_common():
+            print(f"  - {algo}: {count} times")
+        print(f"\nTotal Timetables Found in Pool: {metrics['total_timetables_found']}")
+        print(f"Total Timetables Returned to Users: {metrics['total_timetables_returned']}")
+        print("\n")
