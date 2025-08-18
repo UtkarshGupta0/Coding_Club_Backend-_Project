@@ -60,3 +60,55 @@ def parse_log_file(timetable):
         return
 
     return parsed_data
+
+    #Calculation of metrics
+
+    def calculate_metrics(data):
+        endpoint_counts = Counter()
+        status_code_counts = Counter()
+        algorithm_usage = Counter()
+        performance_data = defaultdict(list)
+        total_timetables_found = 0
+        total_timetables_returned = 0
+
+        for entry in data:
+            if entry['type'] == 'api_call':
+                endpoint = entry['endpoint']
+                status = entry['status_code']
+                
+                endpoint_counts[endpoint] += 1
+                status_code_counts[status] += 1
+
+                # Normalize response time to ms
+                response_time_ms = entry['response_time']
+                if entry['time_unit'] == 'µs':
+                    response_time_ms /= 1000.0
+                
+                performance_data[endpoint].append(response_time_ms)
+
+            elif entry['type'] == 'algorithm_usage':
+                algorithm_usage[entry['algorithm']] += 1
+            
+            elif entry['type'] == 'generation_result':
+                total_timetables_found += entry['found']
+                total_timetables_returned += entry['returned']
+
+        # Calculate performance statistics 
+        performance_summary = {}
+        for endpoint, times in performance_data.items():
+            if times:
+                performance_summary[endpoint] = {
+                    'count': len(times),
+                    'min_time_ms': min(times),
+                    'avg_time_ms': sum(times) / len(times),
+                    'max_time_ms': max(times),
+                }
+
+        return {
+            'endpoint_counts': endpoint_counts,
+            'status_code_counts': status_code_counts,
+            'algorithm_usage': algorithm_usage,
+            'performance_summary': performance_summary,
+            'total_timetables_found': total_timetables_found,
+            'total_timetables_returned': total_timetables_returned,
+            }
