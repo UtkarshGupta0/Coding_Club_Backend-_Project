@@ -153,3 +153,34 @@ def generate_report(metrics, requested_reports):
         print(f"\nTotal Timetables Found in Pool: {metrics['total_timetables_found']}")
         print(f"Total Timetables Returned to Users: {metrics['total_timetables_returned']}")
         print("\n")
+
+# Visualisation 
+
+def create_visualizations(metrics):
+    sns.set_theme(style="whitegrid")
+
+    #Bar Chart for Endpoint Popularity
+    endpoints = [item for item in metrics['endpoint_counts'].most_common()]
+    counts = [item for item in metrics['endpoint_counts'].most_common()]
+    
+    plt.figure(figsize=(10, 6))
+    sns.barplot(x=counts, y=endpoints, palette="viridis", hue=endpoints, legend=False)
+    plt.title('API Endpoint Popularity', fontsize=16)
+    plt.xlabel('Number of Requests', fontsize=12)
+    plt.ylabel('Endpoint', fontsize=12)
+    plt.tight_layout()
+    plt.savefig('endpoint_popularity.png')
+    print("Saved endpoint popularity chart to 'endpoint_popularity.png'")
+
+    #Pie Chart for Algorithm Usage
+    algos = list(metrics['algorithm_usage'].keys())
+    usage = list(metrics['algorithm_usage'].values())
+
+    if algos:
+        plt.figure(figsize=(8, 8))
+        plt.pie(usage, labels=algos, autopct='%1.1f%%', startangle=140,
+                colors=sns.color_palette("pastel"))
+        plt.title('Timetable Generation Algorithm Usage', fontsize=16)
+        plt.axis('equal')  # Equal aspect ratio ensures that pie is drawn as a circle.
+        plt.savefig('algorithm_usage.png')
+        print("Saved algorithm usage chart to 'algorithm_usage.png'")
