@@ -16,7 +16,11 @@ API_LOG_RE = re.compile(
     r'(?P<response_time>[\d.]+)(?P<time_unit>\w{1,2}s)$'
 )
 
+HTTPS_LOG_RE = re.compile(r'(?P<http_method>POST|GET)\s')
+
 ALGO_LOG_RE = re.compile(r'---\sUsing\s(?P<algorithm>.*?)\sStrategy')
+
+USER_ID_LOG_RE = re.compile(r'router: /courses \[(?P<user_id>\w+)\]')
 
 GEN_COMPLETE_RE = re.compile(
     r'---\sGeneration\sComplete:\sFound\s(?P<found>\d+)\s'
@@ -34,6 +38,9 @@ def parse_log_file(timetable):
                 api_match = API_LOG_RE.match(line)
                 algo_match = ALGO_LOG_RE.search(line)
                 gen_match = GEN_COMPLETE_RE.search(line)
+                user_match =  USER_ID_LOG_RE.search(line)
+                https_match = HTTPS_LOG_RE.search(line)
+
 
                 if api_match:
                     entry = api_match.groupdict()
@@ -50,14 +57,21 @@ def parse_log_file(timetable):
                     entry['type'] = 'generation_result'
                     entry['found'] = int(entry['found'])
                     entry['returned'] = int(entry['returned'])
+                elif user_match:
+                    entry = user_match.groupdict()
+                    entry['type'] = 'unique_users'
                     parsed_data.append(entry)
-
+                elif https_match:
+                    entry = https_match.groupdict()
+                    entry['type'] = 'http_method_counts'
+                    parsed_data.append(entry)
+                    
     except FileNotFoundError:
         print(f"Error: The file '{timetable}' was not found.")
-        return
+        return None
     except Exception as e:
         print(f"An unexpected error occurred: {e}")
-        return
+        return None
 
     return parsed_data
 
@@ -70,6 +84,8 @@ def calculate_metrics(data):
         performance_data = defaultdict(list)
         total_timetables_found = 0
         total_timetables_returned = 0
+        http_method_counts = set()
+        unique_users = set()
 
         for entry in data:
             if entry['type'] == 'api_call':
@@ -103,6 +119,16 @@ def calculate_metrics(data):
                     'avg_time_ms': sum(times) / len(times),
                     'max_time_ms': max(times),
                 }
+        
+        #user id metrics
+        users_by_year = Counter()
+        for user_id in unique_users:
+            year = user_id[:4]
+            users_by_year[year] += 1
+
+        #https method metrics
+        for times_used in http_method_counts:
+            times_used += 1 
 
         return {
             'endpoint_counts': endpoint_counts,
@@ -111,6 +137,9 @@ def calculate_metrics(data):
             'performance_summary': performance_summary,
             'total_timetables_found': total_timetables_found,
             'total_timetables_returned': total_timetables_returned,
+            'http_method_counts': len(http_method_counts),
+            'total_unique_users': len(unique_users),
+            'users_by_year': users_by_year,
             }
 
 #Generating The report
@@ -136,6 +165,12 @@ def generate_report(metrics, requested_reports):
             print(f"{str(code):<20} | {count:>15}")
         print("\n")
 
+        print("-" * 20 + " HTTP Method Summary " + "-" * 21)
+        print(f"{'HTTP Method':<20} | {'Request Count':>15}")
+        print("-" * 50)
+        print(f"{"POST":<20} |      ")
+        print("\n")
+
     if not requested_reports or 'all' in requested_reports or 'performance' in requested_reports:
         print("-" * 18 + " API Performance Summary " + "-" * 17)
         print(f"{'Endpoint':<20} | {'Count':>8} | {'Min (ms)':>10} | {'Avg (ms)':>10} | {'Max (ms)':>10}")
@@ -152,6 +187,16 @@ def generate_report(metrics, requested_reports):
             print(f"  - {algo}: {count} times")
         print(f"\nTotal Timetables Found in Pool: {metrics['total_timetables_found']}")
         print(f"Total Timetables Returned to Users: {metrics['total_timetables_returned']}")
+        print("\n")
+
+    if not requested_reports or 'all' in requested_reports or 'users' in requested_reports:
+        print("-" * 22 + " User Insights " + "-" * 23)
+        print(f"Total Unique Users: {metrics['total_unique_users']}\n")
+        print("Unique Users by Admission Year:")
+        print(f"{'Batch Year':<20} | {'Unique User Count':>20}")
+        print("-" * 50)
+        for year, count in sorted(metrics['users_by_year'].items()):
+            print(f"{year:<20} | {count:>20}")
         print("\n")
 
 # Visualisation 
@@ -184,3 +229,46 @@ def create_visualizations(metrics):
         plt.axis('equal')  # Equal aspect ratio ensures that pie is drawn as a circle.
         plt.savefig('algorithm_usage.png')
         print("Saved algorithm usage chart to 'algorithm_usage.png'")
+
+#main function
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Analyze a Timetable Generator log file and generate a report.",
+        formatter_class=argparse.RawTextHelpFormatter
+    )
+    parser.add_argument(
+        "filepath",
+        help="The path to the log file to be analyzed."
+    )
+    parser.add_argument(
+        "--visualize",
+        action="store_true",
+        help="Generate and save visualizations as PNG files."
+    )
+    parser.add_argument(
+        "--report",
+        nargs='+',
+        choices=['usage', 'performance', 'generator', 'users', 'all'],
+        help="Specify which report sections to display.\n"
+             "Options: usage, performance, generator, all.\n"
+             "Can specify multiple, e.g., --report usage performance."
+    )
+    
+    args = parser.parse_args()
+    
+    parsed_data = parse_log_file(args.filepath)
+    
+    if not parsed_data:
+        print("No data parsed from the log file.")
+        return None
+        
+    metrics = calculate_metrics(parsed_data)
+    
+    generate_report(metrics, args.report)
+    
+    if args.visualize:
+        create_visualizations(metrics)
+
+if __name__ == "__main__":
+    main()
